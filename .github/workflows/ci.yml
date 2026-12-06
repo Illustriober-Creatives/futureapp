@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+
+  server:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: listi
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: listi_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U listi"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: server
+    env:
+      DATABASE_URL: postgres://listi:ci-only@127.0.0.1:5432/listi_test
+      NODE_ENV: test
+      AUTH_RATE_LIMIT: "1000"
+      UPLOAD_DIR: /tmp/listi-uploads
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Create a throwaway signing secret
+        run: echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - name: Apply the schema to the throwaway database
+        run: npx tsx src/migrate.ts
+      - run: npx tsx --test test/*.test.ts
