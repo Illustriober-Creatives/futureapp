@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/lib/auth";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { getZodiacSign, MBTI_TYPES, HOBBIES } from "@/lib/data";
 import { toast } from "sonner";
 import { LogOut, MapPin, Sparkles, User as UserIcon, Palette, Music, Utensils, Heart, History, Camera, Dices, Upload, Sun, Moon, Download } from "lucide-react";
@@ -30,7 +30,7 @@ function ProfilePage() {
     if (!userId) return;
     setExporting(true);
     try {
-      await exportListi(userId);
+      await exportListi();
       toast.success("Export downloaded!");
     } catch {
       toast.error("Export failed. Try again.");
@@ -55,8 +55,7 @@ function ProfilePage() {
   const { data: profileData, isLoading: loading } = useQuery<any>({
     queryKey: ["profile", userId],
     queryFn: async () => {
-      const r = await supabase.from("profiles").select("*").eq("user_id", userId).maybeSingle();
-      return r.data ?? null;
+      return api.get<any>("/api/profile");
     },
     enabled: !!userId,
   });
@@ -77,18 +76,12 @@ function ProfilePage() {
       if (profile?.avatar_url?.startsWith("data:")) {
         const res = await fetch(profile.avatar_url);
         const blob = await res.blob();
-        const ext = blob.type.split("/")[1] ?? "jpg";
-        const path = `${userId}/${Date.now()}.${ext}`;
-        const { error: uploadErr } = await supabase.storage.from("avatars").upload(path, blob, { upsert: true, contentType: blob.type });
-        if (!uploadErr) {
-          const { data: { publicUrl } } = supabase.storage.from("avatars").getPublicUrl(path);
-          profileToSave = { ...profileToSave, avatar_url: publicUrl };
-          setProfile(profileToSave);
-        }
+        const { avatar_url } = await api.upload<{ avatar_url: string }>("/api/profile/avatar", blob, "avatar");
+        profileToSave = { ...profileToSave, avatar_url };
+        setProfile(profileToSave);
       }
 
-      const r = await supabase.from("profiles").update(profileToSave as any).eq("user_id", userId);
-      if (r.error) throw r.error;
+      await api.put("/api/profile", profileToSave);
     },
     onSuccess: () => {
       toast.success("Profile updated");
@@ -120,19 +113,13 @@ function ProfilePage() {
     const file = e.target.files?.[0];
     if (!file || !user) return;
 
-    const ext = file.name.split(".").pop() ?? "jpg";
-    const path = `${user.id}/${Date.now()}.${ext}`;
-
-    const { error: uploadErr } = await supabase.storage.from("avatars").upload(path, file, {
-      upsert: true,
-      contentType: file.type,
-    });
-
-    if (uploadErr) { toast.error(uploadErr.message); return; }
-
-    const { data: { publicUrl } } = supabase.storage.from("avatars").getPublicUrl(path);
-    updateProfile({ avatar_url: publicUrl });
-    setAvatarDialogOpen(false);
+    try {
+      const { avatar_url } = await api.upload<{ avatar_url: string }>("/api/profile/avatar", file, file.name);
+      updateProfile({ avatar_url });
+      setAvatarDialogOpen(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Upload failed");
+    }
   };
 
   return (

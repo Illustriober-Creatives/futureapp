@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueries } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatMoney, DbWishlistItem, DbFixedExpense, DbBudget, getCountdown } from "@/lib/data";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,40 +21,35 @@ function DashboardPage() {
       {
         queryKey: ["budget", userId],
         queryFn: async () => {
-          const r = await supabase.from("budgets").select("*").eq("user_id", userId).maybeSingle();
-          return r.data;
+          return api.get<DbBudget | null>("/api/budget");
         },
         enabled: !!userId,
       },
       {
         queryKey: ["expenses", userId],
         queryFn: async () => {
-          const r = await supabase.from("fixed_expenses").select("amount,is_savings").eq("user_id", userId);
-          return (r.data ?? []) as DbFixedExpense[];
+          return api.get<DbFixedExpense[]>("/api/expenses");
         },
         enabled: !!userId,
       },
       {
         queryKey: ["profile", userId],
         queryFn: async () => {
-          const r = await supabase.from("profiles").select("streak").eq("user_id", userId).maybeSingle();
-          return r.data;
+          return api.get<{ streak: number } | null>("/api/profile");
         },
         enabled: !!userId,
       },
       {
         queryKey: ["wishlist", userId],
         queryFn: async () => {
-          const r = await supabase.from("wishlist_items").select("*").eq("user_id", userId).eq("status", "active").order("priority", { ascending: false }).order("created_at", { ascending: false });
-          return (r.data ?? []) as DbWishlistItem[];
+          return api.get<DbWishlistItem[]>("/api/wishlist?status=active");
         },
         enabled: !!userId,
       },
       {
         queryKey: ["cycles", userId],
         queryFn: async () => {
-          const r = await supabase.from("payday_cycles").select("id").eq("user_id", userId);
-          return r.data ?? [];
+          return api.get<{ id: string }[]>("/api/cycles");
         },
         enabled: !!userId,
       },

@@ -7,11 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.5"
-  }
   public: {
     Tables: {
       budgets: {
@@ -83,24 +78,30 @@ export type Database = {
           user_id: string
           name: string
           amount: number
+          frequency: string
           is_savings: boolean
           created_at: string
+          updated_at: string
         }
         Insert: {
           id?: string
           user_id: string
           name: string
-          amount: number
+          amount?: number
+          frequency?: string
           is_savings?: boolean
           created_at?: string
+          updated_at?: string
         }
         Update: {
           id?: string
           user_id?: string
           name?: string
           amount?: number
+          frequency?: string
           is_savings?: boolean
           created_at?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -144,7 +145,8 @@ export type Database = {
           wishlist_item_id: string
           status: string
           satisfaction: "worth_it" | "regret" | null
-          created_at: string
+          allocated_at: string
+          purchased_at: string | null
         }
         Insert: {
           id?: string
@@ -152,7 +154,8 @@ export type Database = {
           wishlist_item_id: string
           status?: string
           satisfaction?: "worth_it" | "regret" | null
-          created_at?: string
+          allocated_at?: string
+          purchased_at?: string | null
         }
         Update: {
           id?: string
@@ -160,7 +163,8 @@ export type Database = {
           wishlist_item_id?: string
           status?: string
           satisfaction?: "worth_it" | "regret" | null
-          created_at?: string
+          allocated_at?: string
+          purchased_at?: string | null
         }
         Relationships: [
           {
@@ -182,27 +186,57 @@ export type Database = {
       profiles: {
         Row: {
           avatar_url: string | null
+          bio: string | null
+          city: string | null
           created_at: string
+          currency: string | null
+          date_of_birth: string | null
           display_name: string | null
+          favorite_color: string | null
+          favorite_food: string | null
+          favorite_music: string | null
+          hobbies: Json | null
           id: string
+          mbti_type: string | null
+          monthly_income: number | null
           streak: number
           updated_at: string
           user_id: string
         }
         Insert: {
           avatar_url?: string | null
+          bio?: string | null
+          city?: string | null
           created_at?: string
+          currency?: string | null
+          date_of_birth?: string | null
           display_name?: string | null
+          favorite_color?: string | null
+          favorite_food?: string | null
+          favorite_music?: string | null
+          hobbies?: Json | null
           id?: string
+          mbti_type?: string | null
+          monthly_income?: number | null
           streak?: number
           updated_at?: string
           user_id: string
         }
         Update: {
           avatar_url?: string | null
+          bio?: string | null
+          city?: string | null
           created_at?: string
+          currency?: string | null
+          date_of_birth?: string | null
           display_name?: string | null
+          favorite_color?: string | null
+          favorite_food?: string | null
+          favorite_music?: string | null
+          hobbies?: Json | null
           id?: string
+          mbti_type?: string | null
+          monthly_income?: number | null
           streak?: number
           updated_at?: string
           user_id?: string

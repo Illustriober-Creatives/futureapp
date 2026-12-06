@@ -1,5 +1,4 @@
-import { supabase } from "@/integrations/supabase/client";
-import type { Database } from "@/integrations/supabase/types";
+import type { Database } from "@/lib/db-types";
 
 export type DbWishlistItem = Database["public"]["Tables"]["wishlist_items"]["Row"];
 export type DbCategoryBudget = Database["public"]["Tables"]["category_budgets"]["Row"];

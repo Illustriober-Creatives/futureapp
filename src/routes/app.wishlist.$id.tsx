@@ -5,8 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CATEGORIES, CATEGORY_EMOJI, Category, DbWishlistItem, formatMoney, getCountdown } from "@/lib/data";
-import type { Database } from "@/integrations/supabase/types";
-import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/lib/db-types";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { toast } from "sonner";
 import { ChevronLeft, Star, Calendar, Info, CheckCircle2, Trash2, Link as LinkIcon, FileText, ExternalLink, TrendingDown } from "lucide-react";
@@ -36,9 +36,7 @@ function ItemDetailPage() {
   const { data: fetchedItem, isLoading } = useQuery<DbWishlistItem | null>({
     queryKey: ["wishlist-item", id],
     queryFn: async () => {
-      const r = await supabase.from("wishlist_items").select("*").eq("id", id).maybeSingle();
-      if (r.error) throw r.error;
-      return (r.data ?? null) as DbWishlistItem | null;
+      return api.get<DbWishlistItem>(`/api/wishlist/${id}`);
     },
     enabled: !!id,
   });
@@ -49,21 +47,14 @@ function ItemDetailPage() {
   const { data: priceHistory = [] } = useQuery<PriceHistoryRow[]>({
     queryKey: ["price-history", id],
     queryFn: async () => {
-      const r = await supabase.from("price_history").select("*").eq("wishlist_item_id", id).order("recorded_at", { ascending: true });
-      return (r.data ?? []) as PriceHistoryRow[];
+      return api.get<PriceHistoryRow[]>(`/api/wishlist/${id}/price-history`);
     },
     enabled: !!id,
   });
 
   const logPriceMutation = useMutation({
     mutationFn: async (price: number) => {
-      // Insert into price_history and update item price
-      const [r1, r2] = await Promise.all([
-        supabase.from("price_history").insert({ wishlist_item_id: id, price }),
-        supabase.from("wishlist_items").update({ price }).eq("id", id),
-      ]);
-      if (r1.error) throw r1.error;
-      if (r2.error) throw r2.error;
+      await api.post(`/api/wishlist/${id}/price`, { price });
     },
     onSuccess: (_, price) => {
       toast.success(`Price updated to ${formatMoney(price)}`);
@@ -78,8 +69,7 @@ function ItemDetailPage() {
   const { data: allItems = [] } = useQuery({
     queryKey: ["wishlist", userId],
     queryFn: async () => {
-      const r = await supabase.from("wishlist_items").select("*").eq("user_id", userId).eq("status", "active").order("priority", { ascending: false }).order("created_at", { ascending: false });
-      return (r.data ?? []) as DbWishlistItem[];
+      return api.get<DbWishlistItem[]>("/api/wishlist?status=active");
     },
     enabled: !!userId,
   });
@@ -100,7 +90,7 @@ function ItemDetailPage() {
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!item) return;
-      const r = await supabase.from("wishlist_items").update({
+      await api.patch(`/api/wishlist/${id}`, {
         name: item.name,
         price: item.price,
         category: item.category,
@@ -109,8 +99,7 @@ function ItemDetailPage() {
         target_date: item.target_date,
         url: item.url ?? null,
         notes: item.notes ?? null,
-      }).eq("id", id);
-      if (r.error) throw r.error;
+      });
     },
     onSuccess: () => {
       toast.success("Saved");
@@ -123,8 +112,7 @@ function ItemDetailPage() {
 
   const deleteMutation = useMutation({
     mutationFn: async () => {
-      const r = await supabase.from("wishlist_items").delete().eq("id", id);
-      if (r.error) throw r.error;
+      await api.del(`/api/wishlist/${id}`);
     },
     onSuccess: () => {
       toast.success("Removed");
@@ -138,8 +126,7 @@ function ItemDetailPage() {
 
   const purchaseMutation = useMutation({
     mutationFn: async () => {
-      const r = await supabase.from("wishlist_items").update({ status: "purchased" }).eq("id", id);
-      if (r.error) throw r.error;
+      await api.post(`/api/wishlist/${id}/purchase`);
     },
     onSuccess: () => {
       confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 }, colors: ["#FF6B6B", "#FFD93D", "#6BCB77", "#4D96FF"] });

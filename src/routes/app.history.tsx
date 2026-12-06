@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { formatMoney, CATEGORY_COLOR, Category } from "@/lib/data";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { ChevronDown, ChevronUp, Calendar, ArrowUpRight, ArrowDownRight, Sparkles, ThumbsUp, ThumbsDown } from "lucide-react";
 import { toast } from "sonner";
@@ -54,8 +54,7 @@ function HistoryPage() {
 
   const rateMutation = useMutation({
     mutationFn: async ({ allocationId, satisfaction }: { allocationId: string; satisfaction: "worth_it" | "regret" }) => {
-      const r = await supabase.from("cycle_allocations").update({ satisfaction }).eq("id", allocationId);
-      if (r.error) throw r.error;
+      await api.patch(`/api/allocations/${allocationId}`, { satisfaction });
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cycles-detail", userId] }),
     onError: (err: any) => toast.error(err.message),
@@ -64,13 +63,7 @@ function HistoryPage() {
   const { data: cycles = [], isLoading } = useQuery<PaydayCycleWithAllocations[]>({
     queryKey: ["cycles-detail", userId],
     queryFn: async () => {
-      const r = await supabase
-        .from("payday_cycles")
-        .select(`*, cycle_allocations (id, status, satisfaction, wishlist_items (name, emoji, price, category))`)
-        .eq("user_id", userId)
-        .order("created_at", { ascending: false });
-      if (r.error) throw r.error;
-      return (r.data ?? []) as unknown as PaydayCycleWithAllocations[];
+      return api.get<PaydayCycleWithAllocations[]>("/api/cycles");
     },
     enabled: !!userId,
   });
