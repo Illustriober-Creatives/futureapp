@@ -16,61 +16,49 @@ Listi is a personal finance and lifestyle application designed to replace impuls
 - **Frontend**: React 19, TypeScript, Vite
 - **Styling**: Tailwind CSS v4, custom "Glide-inspired" CSS variables, Framer Motion (via `tw-animate-css`)
 - **Routing**: TanStack Router (File-based routing)
-- **Backend/BaaS**: Supabase (PostgreSQL, Auth, Row Level Security)
+- **Backend**: Fastify API (TypeScript) with PostgreSQL, email and password login, avatar uploads stored on disk
 - **UI Components**: shadcn/ui (Radix UI), Lucide Icons
-- **Avatars**: DiceBear HTTP API
+- **Avatars**: DiceBear HTTP API or an uploaded image
 
 ## Local Development
 
 ### Prerequisites
-- Node.js (v18+)
-- npm or bun
-- A Supabase project (Free tier works perfectly)
+- Node.js 22 or newer
+- PostgreSQL 15 or newer
 
 ### Setup
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/yourusername/listi.git
-   cd listi
-   ```
-
-2. **Install dependencies:**
+1. **Install dependencies** (frontend, then API):
    ```bash
    npm install
+   cd server && npm install
    ```
 
-3. **Environment Variables:**
-   Create a `.env` file in the root directory and add your Supabase credentials:
-   ```env
-   VITE_SUPABASE_URL=your-supabase-project-url
-   VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
-   ```
-
-4. **Database Setup:**
-   Run the migration files located in `supabase/migrations` against your Supabase database to set up the necessary tables (`profiles`, `wishlist_items`, `budgets`, `fixed_expenses`, `payday_cycles`, `cycle_allocations`) and Row Level Security (RLS) policies.
-   You can do this via the Supabase Dashboard SQL Editor or the Supabase CLI:
+2. **Create a database and the API settings:**
    ```bash
-   npx supabase db push
+   createdb listi_dev
+   cp server/.env.example server/.env
    ```
+   Edit `server/.env`: point `DATABASE_URL` at `listi_dev` and set `JWT_SECRET` to a long random string.
 
-5. **Start the Development Server:**
+3. **Create the tables:**
    ```bash
-   npm run dev
+   cd server && npm run migrate
    ```
-   The app will be running at `http://localhost:8080`.
 
-## Deployment (Vercel)
+4. **Start both servers** in two terminals:
+   ```bash
+   cd server && npm run dev   # API on port 4100
+   npm run dev                # app on port 5173, forwards /api to the API
+   ```
 
-Listi is optimized for deployment on Vercel.
+To run the API tests, create a second database (for example `listi_test`), put its address in `server/.env.test` with `NODE_ENV=test`, run `npm run migrate` against it with that file, then `cd server && npm test`.
 
-1. Push your code to GitHub.
-2. Import the project into Vercel.
-3. Vercel will automatically detect the Vite framework and configure the build settings (`npm run build` and `dist` output directory).
-4. Add your `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to the Environment Variables in the Vercel project settings.
-5. Deploy!
+## Deployment
 
-For SPA routing to work correctly on Vercel without SSR, a `vercel.json` file is included in the repository.
+Listi runs on one server: nginx serves the built app and forwards `/api` and `/uploads` to the API, which stores data in PostgreSQL. The full steps, including the nginx and systemd files, are in [deploy/DEPLOY.md](deploy/DEPLOY.md).
+
+The app can no longer be hosted on its own as a static site, because every screen needs the API.
 
 ## Architecture & Schema Highlights
 

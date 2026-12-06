@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { formatMoney, CATEGORIES, CATEGORY_EMOJI, Category } from "@/lib/data";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { toast } from "sonner";
 import { Plus, Trash2, Lock, Landmark, CalendarClock } from "lucide-react";
@@ -37,8 +37,7 @@ function ExpensesPage() {
   const { data: budgetData, isLoading: loadingBudget } = useQuery<DbBudget | null>({
     queryKey: ["budget", userId],
     queryFn: async () => {
-      const r = await supabase.from("budgets").select("*").eq("user_id", userId).maybeSingle();
-      return (r.data ?? null) as DbBudget | null;
+      return api.get<DbBudget | null>("/api/budget");
     },
     enabled: !!userId,
   });
@@ -46,8 +45,7 @@ function ExpensesPage() {
   const { data: categoryBudgetsData } = useQuery<DbCategoryBudget[]>({
     queryKey: ["category-budgets", userId],
     queryFn: async () => {
-      const r = await supabase.from("category_budgets").select("*").eq("user_id", userId);
-      return (r.data ?? []) as DbCategoryBudget[];
+      return api.get<DbCategoryBudget[]>("/api/category-budgets");
     },
     enabled: !!userId,
   });
@@ -63,8 +61,7 @@ function ExpensesPage() {
   const { data: expensesData, isLoading: loadingExpenses } = useQuery<DbFixedExpense[]>({
     queryKey: ["expenses", userId],
     queryFn: async () => {
-      const r = await supabase.from("fixed_expenses").select("*").eq("user_id", userId);
-      return (r.data ?? []) as DbFixedExpense[];
+      return api.get<DbFixedExpense[]>("/api/expenses");
     },
     enabled: !!userId,
   });
@@ -115,34 +112,10 @@ function ExpensesPage() {
         if (!expResult.success) throw new Error(`${exp.name || "Expense"}: ${expResult.error.errors[0].message}`);
       }
 
-      // Update salary in budget table (keeping it for now as base income source)
-      const { error: bErr } = await supabase.from("budgets").upsert({ user_id: userId, salary, payday_day: paydayDay }, { onConflict: "user_id" });
-      if (bErr) throw bErr;
-
-      // Update fixed expenses
-      const { error: dErr } = await supabase.from("fixed_expenses").delete().eq("user_id", userId);
-      if (dErr) throw dErr;
-
-      if (expenses.length > 0) {
-        const { error: iErr } = await supabase.from("fixed_expenses").insert(
-          expenses.map(e => ({ user_id: userId, name: e.name, amount: e.amount, is_savings: e.is_savings }))
-        );
-        if (iErr) throw iErr;
-      }
-
-      // Save category budgets (upsert each category that has a limit > 0, delete zeros)
-      const nonZero = Object.entries(categoryLimits).filter(([, v]) => v > 0);
-      const zero = Object.entries(categoryLimits).filter(([, v]) => v === 0).map(([k]) => k);
-      if (nonZero.length > 0) {
-        const { error: cbErr } = await supabase.from("category_budgets").upsert(
-          nonZero.map(([category, monthly_limit]) => ({ user_id: userId, category, monthly_limit })),
-          { onConflict: "user_id,category" }
-        );
-        if (cbErr) throw cbErr;
-      }
-      if (zero.length > 0) {
-        await supabase.from("category_budgets").delete().eq("user_id", userId).in("category", zero);
-      }
+      await api.put("/api/budget", { salary, payday_day: paydayDay });
+      await api.put("/api/expenses", expenses.map((e) => ({ name: e.name, amount: e.amount, is_savings: e.is_savings })));
+      // A limit of 0 clears that category's cap on the server.
+      await api.put("/api/category-budgets", Object.entries(categoryLimits).map(([category, monthly_limit]) => ({ category, monthly_limit })));
     },
     onSuccess: () => {
       toast.success("Expenses updated");

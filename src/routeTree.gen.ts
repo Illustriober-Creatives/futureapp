@@ -14,11 +14,11 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppIndexRouteImport } from './routes/app.index'
-import { Route as AppWishlistRouteImport } from './routes/app.wishlist'
 import { Route as AppProfileRouteImport } from './routes/app.profile'
 import { Route as AppPaydayRouteImport } from './routes/app.payday'
 import { Route as AppHistoryRouteImport } from './routes/app.history'
 import { Route as AppExpensesRouteImport } from './routes/app.expenses'
+import { Route as AppWishlistIndexRouteImport } from './routes/app.wishlist.index'
 import { Route as AppWishlistIdRouteImport } from './routes/app.wishlist.$id'
 
 const OnboardingRoute = OnboardingRouteImport.update({
@@ -46,11 +46,6 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
-const AppWishlistRoute = AppWishlistRouteImport.update({
-  id: '/wishlist',
-  path: '/wishlist',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppProfileRoute = AppProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -71,10 +66,15 @@ const AppExpensesRoute = AppExpensesRouteImport.update({
   path: '/expenses',
   getParentRoute: () => AppRoute,
 } as any)
+const AppWishlistIndexRoute = AppWishlistIndexRouteImport.update({
+  id: '/wishlist/',
+  path: '/wishlist/',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppWishlistIdRoute = AppWishlistIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => AppWishlistRoute,
+  id: '/wishlist/$id',
+  path: '/wishlist/$id',
+  getParentRoute: () => AppRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -86,9 +86,9 @@ export interface FileRoutesByFullPath {
   '/app/history': typeof AppHistoryRoute
   '/app/payday': typeof AppPaydayRoute
   '/app/profile': typeof AppProfileRoute
-  '/app/wishlist': typeof AppWishlistRouteWithChildren
   '/app/': typeof AppIndexRoute
   '/app/wishlist/$id': typeof AppWishlistIdRoute
+  '/app/wishlist/': typeof AppWishlistIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -98,9 +98,9 @@ export interface FileRoutesByTo {
   '/app/history': typeof AppHistoryRoute
   '/app/payday': typeof AppPaydayRoute
   '/app/profile': typeof AppProfileRoute
-  '/app/wishlist': typeof AppWishlistRouteWithChildren
   '/app': typeof AppIndexRoute
   '/app/wishlist/$id': typeof AppWishlistIdRoute
+  '/app/wishlist': typeof AppWishlistIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -112,9 +112,9 @@ export interface FileRoutesById {
   '/app/history': typeof AppHistoryRoute
   '/app/payday': typeof AppPaydayRoute
   '/app/profile': typeof AppProfileRoute
-  '/app/wishlist': typeof AppWishlistRouteWithChildren
   '/app/': typeof AppIndexRoute
   '/app/wishlist/$id': typeof AppWishlistIdRoute
+  '/app/wishlist/': typeof AppWishlistIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -127,9 +127,9 @@ export interface FileRouteTypes {
     | '/app/history'
     | '/app/payday'
     | '/app/profile'
-    | '/app/wishlist'
     | '/app/'
     | '/app/wishlist/$id'
+    | '/app/wishlist/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -139,9 +139,9 @@ export interface FileRouteTypes {
     | '/app/history'
     | '/app/payday'
     | '/app/profile'
-    | '/app/wishlist'
     | '/app'
     | '/app/wishlist/$id'
+    | '/app/wishlist'
   id:
     | '__root__'
     | '/'
@@ -152,9 +152,9 @@ export interface FileRouteTypes {
     | '/app/history'
     | '/app/payday'
     | '/app/profile'
-    | '/app/wishlist'
     | '/app/'
     | '/app/wishlist/$id'
+    | '/app/wishlist/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -201,13 +201,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/wishlist': {
-      id: '/app/wishlist'
-      path: '/wishlist'
-      fullPath: '/app/wishlist'
-      preLoaderRoute: typeof AppWishlistRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/app/profile': {
       id: '/app/profile'
       path: '/profile'
@@ -236,35 +229,31 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppExpensesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/wishlist/': {
+      id: '/app/wishlist/'
+      path: '/wishlist'
+      fullPath: '/app/wishlist/'
+      preLoaderRoute: typeof AppWishlistIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/wishlist/$id': {
       id: '/app/wishlist/$id'
-      path: '/$id'
+      path: '/wishlist/$id'
       fullPath: '/app/wishlist/$id'
       preLoaderRoute: typeof AppWishlistIdRouteImport
-      parentRoute: typeof AppWishlistRoute
+      parentRoute: typeof AppRoute
     }
   }
 }
-
-interface AppWishlistRouteChildren {
-  AppWishlistIdRoute: typeof AppWishlistIdRoute
-}
-
-const AppWishlistRouteChildren: AppWishlistRouteChildren = {
-  AppWishlistIdRoute: AppWishlistIdRoute,
-}
-
-const AppWishlistRouteWithChildren = AppWishlistRoute._addFileChildren(
-  AppWishlistRouteChildren,
-)
 
 interface AppRouteChildren {
   AppExpensesRoute: typeof AppExpensesRoute
   AppHistoryRoute: typeof AppHistoryRoute
   AppPaydayRoute: typeof AppPaydayRoute
   AppProfileRoute: typeof AppProfileRoute
-  AppWishlistRoute: typeof AppWishlistRouteWithChildren
   AppIndexRoute: typeof AppIndexRoute
+  AppWishlistIdRoute: typeof AppWishlistIdRoute
+  AppWishlistIndexRoute: typeof AppWishlistIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -272,8 +261,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppHistoryRoute: AppHistoryRoute,
   AppPaydayRoute: AppPaydayRoute,
   AppProfileRoute: AppProfileRoute,
-  AppWishlistRoute: AppWishlistRouteWithChildren,
   AppIndexRoute: AppIndexRoute,
+  AppWishlistIdRoute: AppWishlistIdRoute,
+  AppWishlistIndexRoute: AppWishlistIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

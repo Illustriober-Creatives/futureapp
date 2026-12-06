@@ -3,7 +3,7 @@ import { Home, Sparkles, Wallet, DollarSign, User } from "lucide-react";
 import { ReactNode } from "react";
 import { useAuth } from "@/lib/auth";
 import { AddItemDialog } from "./AddItemDialog";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { CATEGORY_EMOJI, Category } from "@/lib/data";
 import { toast } from "sonner";
 
@@ -28,18 +28,18 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const onAdd = async (input: NewItemInput) => {
     if (!user) return;
-    const { error } = await supabase.from("wishlist_items").insert({
-      user_id: user.id,
-      name: input.name,
-      price: input.price,
-      category: input.category,
-      priority: input.priority,
-      emoji: CATEGORY_EMOJI[input.category] || "✨",
-    });
-    if (error) toast.error(error.message);
-    else {
+    try {
+      await api.post("/api/wishlist", {
+        name: input.name,
+        price: input.price,
+        category: input.category,
+        priority: input.priority,
+        emoji: CATEGORY_EMOJI[input.category] || "✨",
+      });
       toast.success(`${input.name} added ✓`);
       window.dispatchEvent(new CustomEvent("wishlist-updated"));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not add item");
     }
   };
 

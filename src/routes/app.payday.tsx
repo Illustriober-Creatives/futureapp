@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CheckCircle2, ChevronRight, DollarSign, Lock, Sparkles } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -30,8 +30,7 @@ function PaydayPage() {
   const { data: budget, isLoading: loadingBudget } = useQuery<DbBudget | null>({
     queryKey: ["budget", userId],
     queryFn: async () => {
-      const r = await supabase.from("budgets").select("*").eq("user_id", userId).maybeSingle();
-      return (r.data ?? null) as DbBudget | null;
+      return api.get<DbBudget | null>("/api/budget");
     },
     enabled: !!userId,
   });
@@ -39,8 +38,7 @@ function PaydayPage() {
   const { data: fixed = [], isLoading: loadingFixed } = useQuery<DbFixedExpense[]>({
     queryKey: ["expenses", userId],
     queryFn: async () => {
-      const r = await supabase.from("fixed_expenses").select("*").eq("user_id", userId);
-      return (r.data ?? []) as DbFixedExpense[];
+      return api.get<DbFixedExpense[]>("/api/expenses");
     },
     enabled: !!userId,
   });
@@ -48,8 +46,7 @@ function PaydayPage() {
   const { data: categoryBudgets = [] } = useQuery<DbCategoryBudget[]>({
     queryKey: ["category-budgets", userId],
     queryFn: async () => {
-      const r = await supabase.from("category_budgets").select("*").eq("user_id", userId);
-      return (r.data ?? []) as DbCategoryBudget[];
+      return api.get<DbCategoryBudget[]>("/api/category-budgets");
     },
     enabled: !!userId,
   });
@@ -57,8 +54,7 @@ function PaydayPage() {
   const { data: items = [], isLoading: loadingItems } = useQuery<DbWishlistItem[]>({
     queryKey: ["wishlist", userId],
     queryFn: async () => {
-      const r = await supabase.from("wishlist_items").select("*").eq("user_id", userId).eq("status", "active");
-      return (r.data ?? []) as DbWishlistItem[];
+      return api.get<DbWishlistItem[]>("/api/wishlist?status=active");
     },
     enabled: !!userId,
   });
@@ -99,43 +95,21 @@ function PaydayPage() {
     if (!user) return;
     setSaving(true);
 
-    // 1. Save the cycle record
-    const { data: cycle, error: cErr } = await supabase.from("payday_cycles").insert({
-      user_id: user.id,
-      salary_amount: salary,
-      total_deductions: totalFixed,
-      savings_amount: savingsLock,
-      discretionary_balance: discretionary,
-      cycle_month: new Date().toISOString().split('T')[0]
-    }).select().single();
-
-    if (cErr || !cycle) { toast.error(cErr?.message ?? "Failed to save cycle"); setSaving(false); return; }
-    setCycleId(cycle.id);
-
-    // 2. Save allocations
-    const allocations = picked.map(it => ({ cycle_id: cycle.id, wishlist_item_id: it.id, status: 'allocated' }));
-    if (allocations.length > 0) {
-      const { error: aErr } = await supabase.from("cycle_allocations").insert(allocations);
-      if (aErr) toast.error(aErr.message);
+    try {
+      // The server records the cycle, its allocations and the streak in one step.
+      const { cycle } = await api.post<{ cycle: { id: string } }>("/api/cycles", {
+        salary_amount: salary,
+        total_deductions: totalFixed,
+        savings_amount: savingsLock,
+        discretionary_balance: discretionary,
+        item_ids: picked.map((it) => it.id),
+      });
+      setCycleId(cycle.id);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to save cycle");
+      setSaving(false);
+      return;
     }
-
-    // 3. Update streak
-    const { data: lastCycle } = await supabase.from("payday_cycles")
-      .select("cycle_month")
-      .eq("user_id", user.id)
-      .neq("id", cycle.id)
-      .order("cycle_month", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    let newStreak = 1;
-    if (lastCycle?.cycle_month) {
-      const lastDate = new Date(lastCycle.cycle_month);
-      const gapDays = (new Date().getTime() - lastDate.getTime()) / (1000 * 60 * 60 * 24);
-      const { data: profile } = await supabase.from("profiles").select("streak").eq("user_id", user.id).maybeSingle();
-      newStreak = gapDays <= 35 ? (Number(profile?.streak ?? 0) + 1) : 1;
-    }
-    await supabase.from("profiles").update({ streak: newStreak }).eq("user_id", user.id);
 
     setSaving(false);
     toast.success("Payday cycle recorded! 🎊");
@@ -147,13 +121,11 @@ function PaydayPage() {
   };
 
   const markBought = async (item: DbWishlistItem) => {
-    const { error } = await supabase.from("wishlist_items").update({ status: "purchased" }).eq("id", item.id);
-    if (error) { toast.error(error.message); return; }
-
-    // Update allocation status
-    if (cycleId) {
-      await supabase.from("cycle_allocations").update({ status: "purchased" })
-        .eq("cycle_id", cycleId).eq("wishlist_item_id", item.id);
+    try {
+      await api.post(`/api/wishlist/${item.id}/purchase`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not mark as bought");
+      return;
     }
 
     setPurchasedIds(prev => new Set([...prev, item.id]));

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useBudget, useProfile, formatMoney, freeMoney } from "@/lib/storage";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { toast } from "sonner";
 import { ArrowLeft } from "lucide-react";
@@ -16,7 +16,7 @@ export const Route = createFileRoute("/onboarding")({
 
 function Onboarding() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, signUp } = useAuth();
   const [, setBudget] = useBudget();
   const [, setProfile] = useProfile();
 
@@ -38,15 +38,9 @@ function Onboarding() {
   };
   const free = freeMoney(budgetData);
 
-  const persistToSupabase = async (userId: string) => {
-    await supabase.from("profiles").upsert(
-      { user_id: userId, display_name: name || "Friend" },
-      { onConflict: "user_id" },
-    );
-    await supabase.from("budgets").upsert(
-      { user_id: userId, ...budgetData },
-      { onConflict: "user_id" },
-    );
+  const persistRemote = async () => {
+    await api.put("/api/profile", { display_name: name || "Friend" });
+    await api.put("/api/budget", budgetData);
   };
 
   const finish = async () => {
@@ -57,32 +51,17 @@ function Onboarding() {
       setProfile({ name: name || "Friend", onboarded: true });
 
       if (user) {
-        await persistToSupabase(user.id);
+        await persistRemote();
         toast.success("All set — welcome back!");
         navigate({ to: "/app" });
         return;
       }
 
       // New user — sign them up
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          emailRedirectTo: `${window.location.origin}/app`,
-          data: { display_name: name || email.split("@")[0] },
-        },
-      });
-      if (error) throw error;
-
-      // If session is returned (email confirmation off), persist + go to app
-      if (data.session?.user) {
-        await persistToSupabase(data.session.user.id);
-        toast.success("Welcome to FutureFlow ✦");
-        navigate({ to: "/app" });
-      } else {
-        toast.success("Check your email to confirm your account.");
-        navigate({ to: "/auth" });
-      }
+      await signUp(email, password, name || email.split("@")[0]);
+      await persistRemote();
+      toast.success("Welcome to FutureFlow ✦");
+      navigate({ to: "/app" });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Something went wrong");
     } finally {
@@ -142,7 +121,7 @@ function Onboarding() {
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="password">Password</Label>
-          <Input id="password" type="password" autoComplete="new-password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" />
+          <Input id="password" type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" />
         </div>
         <p className="text-xs text-muted-foreground">
           Already have an account?{" "}
@@ -150,7 +129,7 @@ function Onboarding() {
         </p>
       </div>
     ),
-    canNext: /\S+@\S+\.\S+/.test(email) && password.length >= 6,
+    canNext: /\S+@\S+\.\S+/.test(email) && password.length >= 8,
   };
 
   const steps = user ? baseSteps : [...baseSteps, signupStep];

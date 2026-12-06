@@ -1,15 +1,15 @@
 import * as XLSX from "xlsx";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 
-export async function exportListi(userId: string) {
-  const [wishlistRes, cyclesRes, expensesRes] = await Promise.all([
-    supabase.from("wishlist_items").select("*").eq("user_id", userId).order("created_at", { ascending: false }),
-    supabase.from("payday_cycles").select("*, cycle_allocations(status, wishlist_items(name, price))").eq("user_id", userId).order("created_at", { ascending: false }),
-    supabase.from("fixed_expenses").select("*").eq("user_id", userId).order("created_at", { ascending: true }),
+export async function exportListi() {
+  const [wishlist, cycles, expenses] = await Promise.all([
+    api.get<any[]>("/api/wishlist"),
+    api.get<any[]>("/api/cycles"),
+    api.get<any[]>("/api/expenses"),
   ]);
 
   // Sheet 1 — Wishlist
-  const wishlistRows = (wishlistRes.data ?? []).map((i) => ({
+  const wishlistRows = wishlist.map((i) => ({
     Name: i.name,
     Emoji: i.emoji,
     Category: i.category,
@@ -21,7 +21,7 @@ export async function exportListi(userId: string) {
   }));
 
   // Sheet 2 — Payday History
-  const historyRows = (cyclesRes.data ?? []).map((c: any) => {
+  const historyRows = cycles.map((c: any) => {
     const allocs = c.cycle_allocations ?? [];
     const items = allocs.map((a: any) => a.wishlist_items?.name).filter(Boolean).join(", ");
     const spent = allocs.reduce((sum: number, a: any) => sum + Number(a.wishlist_items?.price ?? 0), 0);
@@ -39,7 +39,7 @@ export async function exportListi(userId: string) {
   });
 
   // Sheet 3 — Fixed Expenses
-  const expenseRows = (expensesRes.data ?? []).map((e) => ({
+  const expenseRows = expenses.map((e) => ({
     Name: e.name,
     "Amount (KES)": Number(e.amount),
     Type: e.is_savings ? "Savings Lock" : "Expense",

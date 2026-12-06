@@ -1,0 +1,23 @@
+[Unit]
+Description=Listi API
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=listi
+Group=listi
+WorkingDirectory=/opt/listi/server
+EnvironmentFile=/opt/listi/server/.env
+ExecStart=/usr/bin/node dist/index.js
+Restart=on-failure
+RestartSec=3
+# The API only needs to read its own code and write uploads.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/listi
+
+[Install]
+WantedBy=multi-user.target

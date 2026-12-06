@@ -1,40 +1,79 @@
-import { createContext, ReactNode, useContext, useEffect, useState } from "react";
-import type { Session, User } from "@supabase/supabase-js";
-import { supabase } from "@/integrations/supabase/client";
+import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { api, ApiError } from "@/lib/api";
+
+export interface AuthUser {
+  id: string;
+  email: string;
+}
 
 interface AuthCtx {
-  session: Session | null;
-  user: User | null;
+  user: AuthUser | null;
   loading: boolean;
+  signIn: (email: string, password: string) => Promise<AuthUser>;
+  signUp: (email: string, password: string, displayName?: string) => Promise<AuthUser>;
   signOut: () => Promise<void>;
 }
 
-const Ctx = createContext<AuthCtx>({ session: null, user: null, loading: true, signOut: async () => {} });
+const notReady = async (): Promise<never> => {
+  throw new Error("Auth is not ready");
+};
+
+const Ctx = createContext<AuthCtx>({
+  user: null,
+  loading: true,
+  signIn: notReady,
+  signUp: notReady,
+  signOut: async () => {},
+});
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
-    // Set up listener FIRST
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, s) => {
-      setSession(s);
-    });
-    // Then check existing session
-    supabase.auth.getSession().then(({ data: { session: s } }) => {
-      setSession(s);
-      setLoading(false);
-    });
-    return () => subscription.unsubscribe();
+    api
+      .get<{ user: AuthUser }>("/api/auth/me")
+      .then((r) => setUser(r.user))
+      .catch((e) => {
+        if (!(e instanceof ApiError && e.status === 401)) console.error(e);
+        setUser(null);
+      })
+      .finally(() => setLoading(false));
   }, []);
 
-  const signOut = async () => { await supabase.auth.signOut(); };
-
-  return (
-    <Ctx.Provider value={{ session, user: session?.user ?? null, loading, signOut }}>
-      {children}
-    </Ctx.Provider>
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      const r = await api.post<{ user: AuthUser }>("/api/auth/login", { email, password });
+      queryClient.clear();
+      setUser(r.user);
+      return r.user;
+    },
+    [queryClient],
   );
+
+  const signUp = useCallback(
+    async (email: string, password: string, displayName?: string) => {
+      const r = await api.post<{ user: AuthUser }>("/api/auth/signup", {
+        email,
+        password,
+        display_name: displayName || undefined,
+      });
+      queryClient.clear();
+      setUser(r.user);
+      return r.user;
+    },
+    [queryClient],
+  );
+
+  const signOut = useCallback(async () => {
+    await api.post("/api/auth/logout");
+    queryClient.clear();
+    setUser(null);
+  }, [queryClient]);
+
+  return <Ctx.Provider value={{ user, loading, signIn, signUp, signOut }}>{children}</Ctx.Provider>;
 }
 
 export const useAuth = () => useContext(Ctx);

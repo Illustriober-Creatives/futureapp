@@ -5,13 +5,13 @@ import { CATEGORIES, CATEGORY_EMOJI, CATEGORY_COLOR, Category, DbWishlistItem, D
 import { WishlistCard } from "@/components/WishlistCard";
 import { AddItemDialog, NewItemInput } from "@/components/AddItemDialog";
 import { ScoreTuner } from "@/components/ScoreTuner";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/app/wishlist")({
+export const Route = createFileRoute("/app/wishlist/")({
   head: () => ({ meta: [{ title: "Wishlist — Listi" }] }),
   component: WishlistPage,
 });
@@ -26,9 +26,7 @@ function WishlistPage() {
   const { data: items = [], isLoading: loadingItems } = useQuery<DbWishlistItem[]>({
     queryKey: ["wishlist", userId],
     queryFn: async () => {
-      const r = await supabase.from("wishlist_items").select("*").eq("user_id", userId).eq("status", "active")
-        .order("priority", { ascending: false }).order("created_at", { ascending: false });
-      return (r.data ?? []) as DbWishlistItem[];
+      return api.get<DbWishlistItem[]>("/api/wishlist?status=active");
     },
     enabled: !!userId,
   });
@@ -36,8 +34,7 @@ function WishlistPage() {
   const { data: budgetData } = useQuery({
     queryKey: ["budget", userId],
     queryFn: async () => {
-      const r = await supabase.from("budgets").select("salary").eq("user_id", userId).maybeSingle();
-      return r.data;
+      return api.get<{ salary: number } | null>("/api/budget");
     },
     enabled: !!userId,
   });
@@ -45,8 +42,7 @@ function WishlistPage() {
   const { data: expensesData } = useQuery<DbFixedExpense[]>({
     queryKey: ["expenses", userId],
     queryFn: async () => {
-      const r = await supabase.from("fixed_expenses").select("amount,is_savings").eq("user_id", userId);
-      return (r.data ?? []) as DbFixedExpense[];
+      return api.get<DbFixedExpense[]>("/api/expenses");
     },
     enabled: !!userId,
   });
@@ -67,17 +63,14 @@ function WishlistPage() {
 
   const addMutation = useMutation({
     mutationFn: async (input: NewItemInput) => {
-      const r = await supabase.from("wishlist_items").insert({
-        user_id: userId,
+      return api.post<DbWishlistItem>("/api/wishlist", {
         name: input.name,
         price: input.price,
         category: input.category,
         priority: input.priority,
         emoji: CATEGORY_EMOJI[input.category],
         target_date: input.target_date ?? null,
-      }).select().single();
-      if (r.error) throw r.error;
-      return r.data as DbWishlistItem;
+      });
     },
     onSuccess: (newItem) => {
       queryClient.setQueryData<DbWishlistItem[]>(["wishlist", userId], (old = []) => [newItem, ...old]);
@@ -88,8 +81,7 @@ function WishlistPage() {
 
   const priorityMutation = useMutation({
     mutationFn: async ({ id, next }: { id: string; next: number }) => {
-      const r = await supabase.from("wishlist_items").update({ priority: next }).eq("id", id);
-      if (r.error) throw r.error;
+      await api.patch(`/api/wishlist/${id}`, { priority: next });
     },
     onMutate: async ({ id, next }) => {
       await queryClient.cancelQueries({ queryKey: ["wishlist", userId] });
@@ -107,8 +99,7 @@ function WishlistPage() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const r = await supabase.from("wishlist_items").delete().eq("id", id);
-      if (r.error) throw r.error;
+      await api.del(`/api/wishlist/${id}`);
     },
     onMutate: async (id) => {
       await queryClient.cancelQueries({ queryKey: ["wishlist", userId] });
