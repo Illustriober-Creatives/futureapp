@@ -32,3 +32,10 @@ dist-ssr
 *.sw?
 00-project-init
 GITHUB_PROJECT_TASKS.md
+# Secrets and runtime data
+.env
+.env.*
+!.env.example
+server/uploads/
+server/dist/
+uploads-test/
