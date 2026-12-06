@@ -4,7 +4,8 @@ Personal wishlist and payday allocator. Users capture wants with a price and pri
 
 ## Branch model & deploy
 
-- Production address: `listi.illustriober.com`. DNS is in Cloudflare. Until the cutover it still points at the old Vercel project `listi-app`.
+- Production address: `listi.illustriober.com`, served from the VPS. DNS is in Cloudflare (A and AAAA records, DNS only). The old Vercel project `listi-app` is retired.
+- On the VPS: code in `/opt/listi`, API service `listi-api` (user `listi`, port 4100), database `listi`, uploads in `/var/lib/listi/uploads`, nginx site `listi`, HTTPS certificate renewed by certbot. Settings live in `/opt/listi/server/.env`; never read or print it.
 - `main` is production. Work lands through a PR from a `feat/`, `fix/`, `chore/`, `docs/`, `ci/` or `refactor/` branch.
 - The app runs on one VPS: nginx serves the built frontend and proxies `/api` and `/uploads` to the API, which uses PostgreSQL on the same host. Steps are in `deploy/DEPLOY.md`.
 - Migrations are applied by the operator, never by an agent. Each PR that adds a file under `server/migrations/` lists the command under `## Deployment`.
