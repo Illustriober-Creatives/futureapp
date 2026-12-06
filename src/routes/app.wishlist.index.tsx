@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/app/wishlist")({
+export const Route = createFileRoute("/app/wishlist/")({
   head: () => ({ meta: [{ title: "Wishlist — Listi" }] }),
   component: WishlistPage,
 });

@@ -34,7 +34,7 @@ export function WishlistCard({ item, freeBalance = 0, onPriority, onDelete, anim
 
       <Link to="/app/wishlist/$id" params={{ id: item.id }} className="absolute inset-0 z-0" />
 
-      <div className="relative z-10 p-5 pl-6">
+      <div className="pointer-events-none relative z-10 p-5 pl-6">
         <div className="flex items-start gap-4">
           <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-accent text-3xl">
             {item.emoji}
