@@ -31,12 +31,37 @@ Run these as the operator. Nothing here is automated, and nothing touches other 
 
 ## Each release
 
+`deploy/release.sh` does a release in one step. It fast-forwards `/opt/listi` to `origin/main`, runs `git` and `npm` as the owner of `/opt/listi` (never as root), restarts `listi-api` and checks `/api/health`. If a build or the health check fails, it goes back to the previous commit, rebuilds and restarts. It refuses a release that adds a file under `server/migrations/`; release those by hand (below).
+
+Install it once, and again whenever `deploy/release.sh` changes. The installed copy is owned by root so nobody else can change what runs as root:
+
 ```bash
-cd /opt/listi && sudo git pull && sudo npm ci && sudo npm run build
-cd server && sudo npm ci && sudo npm run build
+sudo install -o root -g root -m 0755 /opt/listi/deploy/release.sh /usr/local/sbin/listi-release
+```
+
+To let the `dev` agent user run releases, and nothing else as root, add a sudoers rule with `sudo visudo -f /etc/sudoers.d/listi-release`:
+
+```
+dev ALL=(root) NOPASSWD: /usr/local/sbin/listi-release "", /usr/local/sbin/listi-release --dry-run
+```
+
+Then:
+
+```bash
+sudo listi-release --dry-run   # list the commits that would go out; changes nothing
+sudo listi-release             # release
+```
+
+### By hand, or when the release adds a migration
+
+```bash
+cd /opt/listi && git pull --ff-only && npm ci && npm run build
+cd server && npm ci && npm run build
 sudo -u listi node --env-file=.env dist/migrate.js   # only when the release adds a migration
 sudo systemctl restart listi-api
 ```
+
+Run the `git` and `npm` lines as the owner of `/opt/listi`, not with `sudo`.
 
 ## Backups
 
